@@ -1,0 +1,19 @@
+# Compiled binaries — kept locally, not shipped in the repo (rebuild from source)
+canny_serial
+canny_mpi
+canny_mpi_halo
+io_benchmark
+*.o
+*.obj
+*.exe
+
+# Benchmark scratch data — regenerated on run, and too large for GitHub (>100 MB limit)
+test_500mb.bin
+copy_500mb.bin
+small_files/
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
