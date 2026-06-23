@@ -1,8 +1,12 @@
-# Parallel Canny Edge Detection (MPI)
+# 🔪 Parallel Canny Edge Detection (MPI)
 
 A from-scratch implementation of the **Canny edge detector** in C++/Qt, distributed across processes with **MPI** — built to study a problem that shows up in almost every distributed stencil computation: **what breaks at the boundaries when you split the work, and how to fix it correctly.**
 
-## Purpose
+![Built with C++ · Qt · MPI](https://img.shields.io/badge/built%20with-C%2B%2B17%20%C2%B7%20Qt5%20%C2%B7%20MPI-00599c) ![From scratch — no OpenCV](https://img.shields.io/badge/dependencies-no%20OpenCV-success) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+
+---
+
+## 🎯 Purpose
 
 Image filters like Canny are *stencil operations* — every output pixel depends on a neighbourhood of input pixels. That makes them embarrassingly parallel in principle: cut the image into strips, give one strip to each process, done. In practice, naive partitioning silently produces **wrong results** along every cut, because the pixels at a strip's edge no longer see their true neighbours.
 
@@ -14,7 +18,9 @@ This project implements the full pipeline by hand (no OpenCV) so the data depend
 
 The goal was understanding the *correctness* side of data-parallelism — not just splitting a loop, but reasoning about the data each task actually needs — plus a small storage I/O benchmark to characterise the layer underneath.
 
-## Results
+---
+
+## 🖼 Results
 
 | Serial | MPI (naive split) | MPI + halo |
 |:------:|:-----------------:|:----------:|
@@ -27,7 +33,9 @@ Input:
 
 Run with 4 processes, the naive split produces **three visible seams** — exactly at the 3 interior boundaries between the 4 strips. The halo version removes them.
 
-## Why the seams appear
+---
+
+## ⚠️ Why the seams appear
 
 Each strip is processed independently, but the Canny pipeline reads beyond a pixel at several stages:
 
@@ -40,7 +48,9 @@ Each strip is processed independently, but the Canny pipeline reads beyond a pix
 
 At a strip's top and bottom rows, those neighbourhoods fall outside the strip. The process treats the missing rows as the image border, so gradients, suppression, and edge linking all behave as if there were a real edge there — which is precisely the seam. The error is invisible inside each strip and guaranteed at every cut.
 
-## Approach
+---
+
+## 🛠 Approach
 
 **Pipeline (all variants).** Grayscale → Gaussian blur → Sobel gradients → magnitude (normalised 0–255) → non-maximum suppression → hysteresis thresholding (`sigma = 1.4`, `tmin = 20`, `tmax = 40`). Hysteresis is implemented as a BFS flood fill from strong edges through connected weak edges, which keeps edge linking deterministic regardless of scan order.
 
@@ -48,13 +58,17 @@ At a strip's top and bottom rows, those neighbourhoods fall outside the strip. T
 
 **Halo handling.** The fix is to give each rank one extra row above and below its band before running the pipeline, then crop those rows off before gathering. Because the full image is broadcast to every rank, the halo rows are read directly from the local copy rather than exchanged point-to-point — a deliberate simplification (see tradeoffs).
 
-## Design decisions & tradeoffs
+---
+
+## ⚖️ Design decisions & tradeoffs
 
 - **Broadcast vs. scatter.** Broadcasting the whole image to every rank keeps the halo logic trivial (no neighbour messaging) at the cost of `O(n)` memory per rank. A memory-scalable version would `MPI_Scatter` the strips and exchange halos with `MPI_Sendrecv` between neighbours — the right move for images that don't fit in a single node's memory.
 - **Halo width.** Halo size is governed by the largest stencil radius in the pipeline. A single-row halo removes the visually dominant seams (driven by suppression and edge linking); widening it to match the Gaussian radius would make the bands fully independent of partition count.
 - **Hysteresis across boundaries.** Edge linking is inherently global — a weak edge can chain across a strip. The halo bounds this to the immediate boundary; a fully exact result would require a second linking pass over the seam regions after the gather.
 
-## Project layout
+---
+
+## 🗂 Project layout
 
 | File | Description |
 |------|-------------|
@@ -63,7 +77,9 @@ At a strip's top and bottom rows, those neighbourhoods fall outside the strip. T
 | `canny_mpi_halo.cpp` | MPI version with halo rows — seam-free output |
 | `io_benchmark.cpp` | Storage-layer benchmark: large sequential copy + many small-file reads/writes |
 
-## Build & run
+---
+
+## 🚀 Build & run
 
 **Dependencies:** a C++17 compiler, **Qt5** (Core + Gui), and an **MPI** implementation (OpenMPI / MPICH).
 
@@ -89,12 +105,16 @@ g++ -std=c++11 -o io_benchmark io_benchmark.cpp
 ./io_benchmark
 ```
 
-## Possible extensions
+---
+
+## 🔭 Possible extensions
 
 - Scatter + point-to-point halo exchange to remove the full-image broadcast
 - Separable Gaussian/Sobel convolution (two 1D passes instead of one 2D) for fewer multiplies
 - A boundary-region second pass to make hysteresis linking exact across strips
 
-## License
+---
+
+## 📄 License
 
 [MIT](LICENSE)
